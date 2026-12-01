@@ -3386,6 +3386,44 @@
     },
     "description": "Snackbar message reporting how many instruction injections were imported; {count} is the number imported."
   },
+  "stPresetImportTitle": "SillyTavern Preset Imported",
+  "@stPresetImportTitle": {
+    "description": "Dialog title shown after a SillyTavern preset JSON file is imported."
+  },
+  "stPresetImportSummary": "Imported {injections} prompt(s) and {depth} depth injection(s)",
+  "@stPresetImportSummary": {
+    "placeholders": {
+      "injections": {
+        "type": "int"
+      },
+      "depth": {
+        "type": "int"
+      }
+    },
+    "description": "Headline of the SillyTavern preset import summary dialog; {injections} is the number of imported prompts and {depth} the number of in-chat depth injections."
+  },
+  "stPresetInjections": "{count} prompt(s)",
+  "@stPresetInjections": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Per-preset line in the SillyTavern import summary listing how many prompts became instruction injections; {count} is that number."
+  },
+  "stPresetDepthEntries": "{count} depth injection(s)",
+  "@stPresetDepthEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Per-preset line in the SillyTavern import summary listing how many prompts became world book depth entries; {count} is that number."
+  },
+  "stPresetImportDone": "Done",
+  "@stPresetImportDone": {
+    "description": "Button closing the SillyTavern preset import summary dialog."
+  },
   "instructionInjectionSheetSubtitle": "Choose a prompt to apply before chatting",
   "mcpJsonEditButtonTooltip": "Edit JSON",
   "mcpJsonEditTitle": "Edit JSON",

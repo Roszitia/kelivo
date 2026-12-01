@@ -1,0 +1,62 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: stable
+          cache: true
+
+      - name: Flutter doctor
+        run: flutter doctor -v
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Install l10n tool deps
+        run: flutter pub get --directory tool/l10n --enforce-lockfile
+
+      - name: Analyze
+        run: dart analyze --fatal-infos lib test integration_test tool
+
+      - name: Test ST preset importer
+        run: flutter test test/features/instruction_injection/st_preset_import_test.dart
+
+      - name: Build unsigned IPA
+        run: |
+          flutter config --enable-ios
+          flutter build ipa --release --no-codesign
+
+      - name: Collect unsigned IPA
+        run: |
+          mkdir -p artifact
+          APP_PATH="build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app"
+          mkdir -p artifact/Payload
+          cp -R "$APP_PATH" artifact/Payload/Runner.app
+          cd artifact
+          zip -qry Kelivo-unsigned.ipa Payload
+          cd ..
+          shasum -a 256 artifact/Kelivo-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kelivo-unsigned-ipa
+          path: artifact/Kelivo-unsigned.ipa
+          retention-days: 30

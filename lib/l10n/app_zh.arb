@@ -2548,6 +2548,44 @@
       }
     }
   },
+  "stPresetImportTitle": "酒馆预设已导入",
+  "@stPresetImportTitle": {
+    "description": "Dialog title shown after a SillyTavern preset JSON file is imported."
+  },
+  "stPresetImportSummary": "已导入 {injections} 条提示词和 {depth} 条深度注入",
+  "@stPresetImportSummary": {
+    "placeholders": {
+      "injections": {
+        "type": "int"
+      },
+      "depth": {
+        "type": "int"
+      }
+    },
+    "description": "Headline of the SillyTavern preset import summary dialog; {injections} is the number of imported prompts and {depth} the number of in-chat depth injections."
+  },
+  "stPresetInjections": "{count} 条提示词",
+  "@stPresetInjections": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Per-preset line in the SillyTavern import summary listing how many prompts became instruction injections; {count} is that number."
+  },
+  "stPresetDepthEntries": "{count} 条深度注入",
+  "@stPresetDepthEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Per-preset line in the SillyTavern import summary listing how many prompts became world book depth entries; {count} is that number."
+  },
+  "stPresetImportDone": "完成",
+  "@stPresetImportDone": {
+    "description": "Button closing the SillyTavern preset import summary dialog."
+  },
   "mcpJsonEditButtonTooltip": "编辑 JSON",
   "mcpJsonEditTitle": "编辑json",
   "mcpJsonEditParseFailed": "JSON 解析失败",

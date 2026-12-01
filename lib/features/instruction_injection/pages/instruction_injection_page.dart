@@ -11,6 +11,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../../core/models/instruction_injection.dart';
 import '../../../core/providers/instruction_injection_provider.dart';
 import '../../../core/providers/instruction_injection_group_provider.dart';
+import '../../../core/providers/world_book_provider.dart';
+import '../utils/st_preset_import.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/services/haptics.dart';
 import '../../../shared/widgets/snackbar.dart';
@@ -135,14 +137,47 @@ class _InstructionInjectionPageState extends State<InstructionInjectionPage> {
 
     final l10n = AppLocalizations.of(context)!;
     final provider = context.read<InstructionInjectionProvider>();
+    final worldBookProvider = context.read<WorldBookProvider>();
     final List<InstructionInjection> imports = [];
+    final List<WorldBookImportSummary> presetImports = [];
 
     for (final file in result.files) {
       final name = file.name.trim();
       final ext = (file.extension ?? '').toLowerCase();
       if (!_textExtensions.contains(ext)) continue;
       final content = await _readPickedFileAsString(file);
-      final prompt = content ?? '';
+      if (content == null || content.trim().isEmpty) continue;
+
+      // SillyTavern preset JSON files are expanded into injections plus a
+      // world book of depth injections instead of a raw text import.
+      if (ext == 'json') {
+        final presetName = _stripExtension(name);
+        final parsed = StPresetParser.tryParse(
+          content,
+          presetName: presetName,
+        );
+        if (parsed != null) {
+          imports.addAll(parsed.injections);
+          if (parsed.worldBook != null) {
+            await worldBookProvider.initialize();
+            await worldBookProvider.addBook(parsed.worldBook!);
+          }
+          presetImports.add(
+            WorldBookImportSummary(
+              presetName: presetName,
+              injectionCount: parsed.injections.length,
+              depthCount: parsed.depthNames.length,
+              temperature: parsed.temperature,
+              topP: parsed.topP,
+              maxTokens: parsed.maxTokens,
+              warnings: parsed.warnings,
+            ),
+          );
+          continue;
+        }
+      }
+
+      final prompt = content;
       if (name.isEmpty || prompt.trim().isEmpty) continue;
       imports.add(
         InstructionInjection(
@@ -153,15 +188,83 @@ class _InstructionInjectionPageState extends State<InstructionInjectionPage> {
       );
     }
 
-    await provider.addMany(imports);
+    if (imports.isNotEmpty) {
+      await provider.addMany(imports);
+    }
     if (!mounted) return;
 
-    showAppSnackBar(
-      context,
-      message: l10n.instructionInjectionImportSuccess(imports.length),
-      type: imports.isEmpty
-          ? NotificationType.warning
-          : NotificationType.success,
+    if (presetImports.isNotEmpty) {
+      _showStPresetImportSummary(presetImports);
+    }
+    if (imports.isEmpty && presetImports.isEmpty) {
+      showAppSnackBar(
+        context,
+        message: l10n.instructionInjectionImportSuccess(0),
+        type: NotificationType.warning,
+      );
+    } else if (presetImports.isEmpty) {
+      showAppSnackBar(
+        context,
+        message: l10n.instructionInjectionImportSuccess(imports.length),
+        type: NotificationType.success,
+      );
+    }
+  }
+
+  String _stripExtension(String name) {
+    final dot = name.lastIndexOf('.');
+    return dot > 0 ? name.substring(0, dot) : name;
+  }
+
+  void _showStPresetImportSummary(List<WorldBookImportSummary> summaries) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+
+    final totalInjections = summaries
+        .map((s) => s.injectionCount)
+        .reduce((a, b) => a + b);
+    final totalDepth = summaries
+        .map((s) => s.depthCount)
+        .reduce((a, b) => a + b);
+
+    final buffer = StringBuffer();
+    for (final s in summaries) {
+      buffer.writeln('• ${s.presetName}');
+      final line =
+          '${l10n.stPresetInjections(s.injectionCount)}'
+          ' · ${l10n.stPresetDepthEntries(s.depthCount)}';
+      buffer.writeln('  $line');
+      final params = <String>[
+        if (s.temperature != null) 'temperature=${s.temperature}',
+        if (s.topP != null) 'top_p=${s.topP}',
+        if (s.maxTokens != null) 'max_tokens=${s.maxTokens}',
+      ];
+      if (params.isNotEmpty) {
+        buffer.writeln('  ${params.join(', ')}');
+      }
+      for (final w in s.warnings) {
+        buffer.writeln('  $w');
+      }
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.stPresetImportTitle),
+        content: SingleChildScrollView(
+          child: Text(
+            '${l10n.stPresetImportSummary(totalInjections, totalDepth)}\n\n'
+            '${buffer.toString().trim()}',
+            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l10n.stPresetImportDone),
+          ),
+        ],
+      ),
     );
   }
 
