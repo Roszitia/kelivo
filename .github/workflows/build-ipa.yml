@@ -37,6 +37,9 @@ jobs:
       - name: Pub get
         run: flutter pub get
 
+      - name: Install l10n tool deps
+        run: flutter pub get --directory tool/l10n --enforce-lockfile
+
       - name: Generate localizations
         run: flutter gen-l10n
 
