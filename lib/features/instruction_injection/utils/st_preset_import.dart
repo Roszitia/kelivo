@@ -217,7 +217,10 @@ class StPresetParser {
       final identifier = (p['identifier'] as String?)?.trim() ?? '';
       final isMarker = (p['marker'] as bool?) == true ||
           _markerIdentifiers.contains(identifier);
-      final isEnabled = usesOrder ? (enabled[identifier] ?? false) : true;
+      // Prompts listed in prompt_order follow its enabled flag. Prompts that
+      // never appear in prompt_order are imported enabled, appended last, so
+      // hand-made or partial presets do not silently lose content.
+      final isEnabled = usesOrder ? (enabled[identifier] ?? true) : true;
       if (isMarker) {
         if (isEnabled && identifier != 'chatHistory') {
           warnings.add('Skipped marker prompt "${p['name'] ?? identifier}"');
