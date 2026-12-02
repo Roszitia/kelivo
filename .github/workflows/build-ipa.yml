@@ -5,10 +5,11 @@ on:
   push:
     branches: [master, main]
   schedule:
-    # US deep night = macOS runner pool idlest window (14:00-17:00 Beijing time)
+    # US deep night = macOS runner pool idlest window (13:00-19:00 Beijing time)
     - cron: '0 5 * * *'
     - cron: '0 7 * * *'
     - cron: '0 9 * * *'
+    - cron: '0 11 * * *'
 
 env:
   FLUTTER_VERSION: '3.47.6'
