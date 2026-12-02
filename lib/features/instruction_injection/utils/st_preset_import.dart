@@ -10,6 +10,7 @@ class WorldBookImportSummary {
   final String presetName;
   final int injectionCount;
   final int depthCount;
+  final int disabledCount;
   final double? temperature;
   final double? topP;
   final int? maxTokens;
@@ -19,6 +20,7 @@ class WorldBookImportSummary {
     required this.presetName,
     required this.injectionCount,
     required this.depthCount,
+    required this.disabledCount,
     required this.temperature,
     required this.topP,
     required this.maxTokens,
@@ -49,6 +51,10 @@ class StPresetImportResult {
   /// Prompt names imported as depth entries, in order.
   final List<String> depthNames;
 
+  /// Number of prompts explicitly disabled in prompt_order. They are still
+  /// imported (inactive) so nothing is silently lost.
+  final int disabledCount;
+
   const StPresetImportResult({
     required this.injections,
     required this.worldBook,
@@ -58,6 +64,7 @@ class StPresetImportResult {
     required this.warnings,
     required this.injectionNames,
     required this.depthNames,
+    required this.disabledCount,
   });
 }
 
@@ -195,6 +202,7 @@ class StPresetParser {
     final injectionNames = <String>[];
     final depthEntries = <WorldBookEntry>[];
     final depthNames = <String>[];
+    var disabledCount = 0;
     final group = presetName;
 
     Iterable<Map<String, dynamic>> orderedPrompts() sync* {
@@ -222,12 +230,12 @@ class StPresetParser {
       // hand-made or partial presets do not silently lose content.
       final isEnabled = usesOrder ? (enabled[identifier] ?? true) : true;
       if (isMarker) {
-        if (isEnabled && identifier != 'chatHistory') {
+        if (usesOrder && isEnabled && identifier != 'chatHistory') {
           warnings.add('Skipped marker prompt "${p['name'] ?? identifier}"');
         }
         continue;
       }
-      if (!isEnabled) continue;
+      if (!isEnabled) disabledCount++;
 
       final content = ((p['content'] as String?) ?? '').trim();
       if (content.isEmpty) continue;
@@ -239,12 +247,14 @@ class StPresetParser {
       final forbid = (p['forbid_overrides'] as bool?) ?? false;
 
       if (position == 1) {
-        // Absolute/in-chat injection -> world book entry at depth.
+        // Absolute/in-chat injection -> world book entry at depth. Entries
+        // disabled in the preset keep enabled: false so the user can turn
+        // them on later without re-importing.
         depthEntries.add(
           WorldBookEntry(
             id: const Uuid().v4(),
             name: name,
-            enabled: true,
+            enabled: isEnabled,
             priority: 100 - depth.clamp(0, 100),
             position: WorldBookInjectionPosition.atDepth,
             content: content,
@@ -299,6 +309,7 @@ class StPresetParser {
       warnings: warnings,
       injectionNames: injectionNames,
       depthNames: depthNames,
+      disabledCount: disabledCount,
     );
   }
 

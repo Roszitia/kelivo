@@ -70,9 +70,10 @@ void main() {
     test('maps relative prompts to instruction injections in order', () {
       final result = StPresetParser.tryParse(samplePreset,
           presetName: 'My Preset')!;
-      // style is disabled in prompt_order -> only main + jailbreak.
-      expect(result.injections, hasLength(2));
-      expect(result.injectionNames, ['Main Prompt', 'Jailbreak']);
+      // style is disabled in prompt_order but still imported (inactive).
+      expect(result.injections, hasLength(3));
+      expect(result.injectionNames, ['Main Prompt', 'Style', 'Jailbreak']);
+      expect(result.disabledCount, 1);
       expect(result.injections.first.title, 'Main Prompt');
       expect(result.injections.first.group, 'My Preset');
       expect(
@@ -134,7 +135,7 @@ void main() {
       expect(result.injectionNames, ['A', 'B']);
     });
 
-    test('prompts missing from prompt_order are appended last', () {
+    test('imports prompts missing from prompt_order as enabled', () {
       const extraPrompt = '''
 {
   "prompts": [
@@ -152,6 +153,37 @@ void main() {
 ''';
       final result = StPresetParser.tryParse(extraPrompt, presetName: 'P')!;
       expect(result.injectionNames, ['A', 'Extra']);
+      expect(result.disabledCount, 0);
+    });
+
+    test('imports disabled depth prompts as disabled entries', () {
+      const disabledDepth = '''
+{
+  "prompts": [
+    {"name": "Off", "identifier": "off", "role": "user",
+     "content": "off prompt", "injection_position": 1,
+     "injection_depth": 3},
+    {"name": "On", "identifier": "on", "role": "user",
+     "content": "on prompt", "injection_position": 1,
+     "injection_depth": 4}
+  ],
+  "prompt_order": [
+    {"character_id": 100001, "order": [
+      {"identifier": "off", "enabled": false},
+      {"identifier": "on", "enabled": true}
+    ]}
+  ]
+}
+''';
+      final result = StPresetParser.tryParse(disabledDepth, presetName: 'P')!;
+      final book = result.worldBook!;
+      expect(book.entries, hasLength(2));
+      expect(book.entries.first.name, 'Off');
+      expect(book.entries.first.enabled, isFalse);
+      expect(book.entries.first.injectDepth, 3);
+      expect(book.entries.last.name, 'On');
+      expect(book.entries.last.enabled, isTrue);
+      expect(result.disabledCount, 1);
     });
 
     test('empty prompts produce warnings and empty results', () {

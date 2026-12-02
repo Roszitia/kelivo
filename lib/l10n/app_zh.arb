@@ -2582,6 +2582,15 @@
     },
     "description": "Per-preset line in the SillyTavern import summary listing how many prompts became world book depth entries; {count} is that number."
   },
+  "stPresetImportDisabled": "{count} 条在预设中未启用（已导入但保持关闭）",
+  "@stPresetImportDisabled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Per-preset line in the SillyTavern import summary reporting how many prompts were disabled in the preset; {count} is that number."
+  },
   "stPresetImportDone": "完成",
   "@stPresetImportDone": {
     "description": "Button closing the SillyTavern preset import summary dialog."

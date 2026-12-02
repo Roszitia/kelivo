@@ -167,6 +167,7 @@ class _InstructionInjectionPageState extends State<InstructionInjectionPage> {
               presetName: presetName,
               injectionCount: parsed.injections.length,
               depthCount: parsed.depthNames.length,
+              disabledCount: parsed.disabledCount,
               temperature: parsed.temperature,
               topP: parsed.topP,
               maxTokens: parsed.maxTokens,
@@ -234,6 +235,9 @@ class _InstructionInjectionPageState extends State<InstructionInjectionPage> {
           '${l10n.stPresetInjections(s.injectionCount)}'
           ' · ${l10n.stPresetDepthEntries(s.depthCount)}';
       buffer.writeln('  $line');
+      if (s.disabledCount > 0) {
+        buffer.writeln('  ${l10n.stPresetImportDisabled(s.disabledCount)}');
+      }
       final params = <String>[
         if (s.temperature != null) 'temperature=${s.temperature}',
         if (s.topP != null) 'top_p=${s.topP}',
