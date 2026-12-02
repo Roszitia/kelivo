@@ -5,10 +5,13 @@ on:
   push:
     branches: [master, main]
 
+env:
+  FLUTTER_VERSION: '3.47.6'
+
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 90
+    runs-on: macos-latest
+    timeout-minutes: 150
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -16,12 +19,20 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.9'
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
-      - name: Flutter doctor
-        run: flutter doctor -v
+      - name: Disable Swift Package Manager
+        run: flutter config --no-enable-swift-package-manager
+
+      - name: Inject fallback secrets
+        shell: bash
+        run: |
+          mkdir -p lib/secrets
+          cat > lib/secrets/fallback.dart <<'EOF'
+          const String siliconflowFallbackKey = '';
+          EOF
 
       - name: Pub get
         run: flutter pub get
@@ -29,34 +40,41 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
 
-      - name: Install l10n tool deps
-        run: flutter pub get --directory tool/l10n --enforce-lockfile
-
       - name: Analyze
         run: dart analyze --fatal-infos lib test integration_test tool
 
       - name: Test ST preset importer
         run: flutter test test/features/instruction_injection/st_preset_import_test.dart
 
-      - name: Build unsigned IPA
+      - name: Cache iSH sandbox artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/sandbox/build
+            ios/sandbox/resources/alpine-rootfs.zip
+            ios/sandbox/resources/libvdso.so.elf
+          key: ${{ runner.os }}-${{ runner.arch }}-ish-sandbox-${{ hashFiles('ios/sandbox/build_ish.sh', 'ios/sandbox/ensure_artifacts.sh', 'ios/sandbox/patches/*.patch', 'ios/sandbox/prepare_alpine_rootfs.sh', 'ios/sandbox/resources/VERSION') }}
+
+      - name: Prepare iSH sandbox artifacts
         run: |
-          flutter config --enable-ios
-          flutter build ipa --release --no-codesign
+          brew install meson ninja llvm lld libarchive
+          ios/sandbox/ensure_artifacts.sh
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
 
       - name: Collect unsigned IPA
         run: |
-          mkdir -p artifact
-          APP_PATH="build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app"
-          mkdir -p artifact/Payload
-          cp -R "$APP_PATH" artifact/Payload/Runner.app
-          cd artifact
-          zip -qry Kelivo-unsigned.ipa Payload
-          cd ..
-          shasum -a 256 artifact/Kelivo-unsigned.ipa
+          cd build/ios/iphoneos
+          mkdir -p Payload
+          cp -R Runner.app Payload/Runner.app
+          zip -qry ../../../Kelivo-unsigned.ipa Payload
+          cd ../../..
+          shasum -a 256 Kelivo-unsigned.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: Kelivo-unsigned-ipa
-          path: artifact/Kelivo-unsigned.ipa
+          path: Kelivo-unsigned.ipa
           retention-days: 30
