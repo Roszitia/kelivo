@@ -1,0 +1,47 @@
+# Codemagic CI — manual-trigger iOS build (unsigned IPA)
+# Free tier: 500 macOS M2 minutes/month, no credit card required.
+# Start builds from the Codemagic web UI: Applications -> kelivo -> Start new build.
+
+workflows:
+  ios-unsigned:
+    name: Build unsigned iOS IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      flutter: 3.47.6
+      xcode: latest
+    cache:
+      cache_paths:
+        - ~/.pub-cache
+        - ios/sandbox/build
+        - ios/sandbox/resources/alpine-rootfs.zip
+        - ios/sandbox/resources/libvdso.so.elf
+    scripts:
+      - name: Disable Swift Package Manager
+        script: flutter config --no-enable-swift-package-manager
+      - name: Inject fallback secrets
+        script: |
+          mkdir -p lib/secrets
+          echo "const String siliconflowFallbackKey = '';" > lib/secrets/fallback.dart
+      - name: Pub get
+        script: flutter pub get
+      - name: Generate localizations
+        script: flutter gen-l10n
+      - name: Test ST preset importer
+        script: flutter test test/features/instruction_injection/st_preset_import_test.dart
+      - name: Prepare iSH sandbox artifacts
+        script: |
+          brew install meson ninja llvm lld libarchive
+          ./ios/sandbox/ensure_artifacts.sh
+      - name: Build unsigned iOS app
+        script: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        script: |
+          cd build/ios/iphoneos
+          mkdir -p Payload
+          cp -R Runner.app Payload/Runner.app
+          zip -qry ../../../Kelivo-unsigned.ipa Payload
+          cd ../../..
+          shasum -a 256 Kelivo-unsigned.ipa
+    artifacts:
+      - Kelivo-unsigned.ipa
